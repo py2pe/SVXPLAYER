@@ -1,0 +1,49 @@
+SVXPLAYER BY PY2PE-Junior v0.1 - TESTE RAPIDO
+================================================
+
+1) Instale o .NET 8 SDK x64 (se ainda nao estiver instalado).
+
+2) Execute BUILD_WINDOWS.bat.
+
+3) Abra:
+   bin\Release\net8.0-windows\win-x64\publish\SVXPLAYER.exe
+
+4) Preencha:
+   - Servidor
+   - Porta
+   - Callsign
+   - AUTH_KEY
+   - TG padrao
+
+5) Clique CONECTAR.
+
+6) Confira no log:
+   - TCP conectado
+   - Autenticacao OK
+   - Codecs do servidor: OPUS
+   - Pronto / CONECTADO
+
+7) Clique "Selecionar MP3/WAV..." e escolha um arquivo curto.
+
+8) Informe o TG e clique TRANSMITIR AGORA.
+
+9) O programa envia:
+   - aproximadamente 500 ms de OPUS silencioso (pre-chave)
+   - o arquivo de audio em tempo real
+   - aproximadamente 250 ms de OPUS silencioso (pos-chave)
+   - flush/fim de audio
+
+10) AGENDAMENTO:
+    - escolha o mesmo arquivo
+    - escolha Data e Hora
+    - escolha "Uma vez" ou "Todos os dias"
+    - informe TG
+    - clique ADICIONAR AGENDAMENTO
+
+11) Deixe o SVXPLAYER aberto.
+
+CONFIGURACAO:
+%LOCALAPPDATA%\SVXPLAYER_BY_PY2PE-Junior\settings.json
+
+IMPORTANTE:
+Este programa e separado do SVXCONECT. Ele nao altera as configuracoes do outro aplicativo.

@@ -1,0 +1,22 @@
+SVXPLAYER BY PY2PE-Junior
+Version: 0.1.0
+
+Objetivo:
+Transmitir arquivos MP3/WAV para SvxReflector V2 manualmente ou em horario programado.
+
+Base:
+Motor de protocolo derivado da mesma implementacao usada no SVXCONECT BY PY2PE-Junior que foi validado pelo usuario.
+
+Novidades v0.1:
+- app separado
+- MP3/WAV
+- transmitir agora
+- agenda uma vez
+- agenda diaria
+- salvar agenda/configuracao
+- auto connect
+- auto reconnect
+- pre/post key
+- volume
+- stop
+- log

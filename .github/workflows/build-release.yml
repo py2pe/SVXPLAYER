@@ -1,0 +1,92 @@
+name: Windows build and release
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Restore and publish clean Windows x64 build
+        shell: pwsh
+        run: |
+          dotnet restore SVXPlayer.csproj -r win-x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet publish SVXPlayer.csproj -c Release -r win-x64 --no-restore --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o dist/publish
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Package and retain dependency legal notices
+        shell: pwsh
+        run: |
+          $p = 'dist/package'
+          New-Item -ItemType Directory -Path "$p/licenses" -Force | Out-Null
+          Copy-Item dist/publish/SVXPLAYER.exe,$('LICENSE'),$('THIRD_PARTY_NOTICES.md'),$('README.md'),$('README.pt-BR.md') $p
+          $cache = Join-Path $env:USERPROFILE '.nuget/packages'
+          $packages = Get-Content obj/project.assets.json -Raw | ConvertFrom-Json
+          foreach ($lib in $packages.libraries.PSObject.Properties) {
+            $rel = $lib.Value.path
+            if (-not $rel) { continue }
+            $dir = Join-Path $cache $rel
+            if (-not (Test-Path $dir)) { continue }
+            $dest = Join-Path "$p/licenses" ($rel -replace '[\\/]','-')
+            $notices = @(Get-ChildItem $dir -File -Recurse | Where-Object { $_.Name -match '^(license|licence|notice|third.?party.?notice|copyright)(\.|$)' })
+            foreach ($notice in $notices) {
+              $relative = $notice.FullName.Substring($dir.Length).TrimStart('\','/')
+              $target = Join-Path $dest $relative
+              New-Item -ItemType Directory -Path (Split-Path $target) -Force | Out-Null
+              Copy-Item $notice.FullName $target -Force
+            }
+          }
+          # NuGet packages with a license expression may not embed the text.
+          Invoke-WebRequest https://raw.githubusercontent.com/naudio/NAudio/v2.2.1/LICENSE -OutFile "$p/licenses/NAudio-LICENSE.txt"
+          Invoke-WebRequest https://raw.githubusercontent.com/lostromb/concentus/master/LICENSE -OutFile "$p/licenses/Concentus-LICENSE.txt"
+          Compress-Archive -Path "$p/*" -DestinationPath dist/SVXPLAYER-windows-x64.zip
+          $hash = (Get-FileHash dist/SVXPLAYER-windows-x64.zip -Algorithm SHA256).Hash.ToLower()
+          "$hash  SVXPLAYER-windows-x64.zip" | Set-Content dist/SVXPLAYER-windows-x64.zip.sha256 -Encoding ascii
+      - name: Smoke test extracted distribution
+        shell: pwsh
+        run: |
+          $clean = Join-Path $env:RUNNER_TEMP "SVXPLAYER-clean-$env:GITHUB_RUN_ID"
+          Expand-Archive dist/SVXPLAYER-windows-x64.zip -DestinationPath $clean
+          $proc = Start-Process -FilePath "$clean/SVXPLAYER.exe" -ArgumentList '--self-test' -PassThru -Wait
+          if ($proc.ExitCode -ne 0) {
+            Get-Content "$env:TEMP/SVXPLAYER-self-test-error.txt" -ErrorAction SilentlyContinue
+            throw "Self-test failed: $($proc.ExitCode)"
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SVXPLAYER-windows-x64
+          path: |
+            dist/SVXPLAYER-windows-x64.zip
+            dist/SVXPLAYER-windows-x64.zip.sha256
+  release:
+    needs: build
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: SVXPLAYER-windows-x64
+          path: dist
+      - name: Publish version after successful smoke test
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/.*<Version>\(.*\)<\/Version>.*/\1/p' SVXPlayer.csproj)
+          tag="v$version"
+          if [[ "$GITHUB_REF" == refs/tags/* && "$GITHUB_REF_NAME" != "$tag" ]]; then exit 1; fi
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists; not overwriting."
+            exit 0
+          fi
+          gh release create "$tag" dist/SVXPLAYER-windows-x64.zip dist/SVXPLAYER-windows-x64.zip.sha256 --target "$GITHUB_SHA" --title "SVXPLAYER $tag" --prerelease --notes "Windows x64 self-contained portable ZIP. Automated build and offline self-test passed; live reflector and clean physical-PC validation pending. Extract all files and run SVXPLAYER.exe."
