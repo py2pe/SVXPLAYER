@@ -45,7 +45,7 @@ jobs:
             }
           }
           # NuGet packages with a license expression may not embed the text.
-          Invoke-WebRequest https://raw.githubusercontent.com/naudio/NAudio/v2.2.1/LICENSE -OutFile "$p/licenses/NAudio-LICENSE.txt"
+          Invoke-WebRequest https://raw.githubusercontent.com/naudio/NAudio/v2.2.1/license.txt -OutFile "$p/licenses/NAudio-LICENSE.txt"
           Invoke-WebRequest https://raw.githubusercontent.com/lostromb/concentus/master/LICENSE -OutFile "$p/licenses/Concentus-LICENSE.txt"
           Compress-Archive -Path "$p/*" -DestinationPath dist/SVXPLAYER-windows-x64.zip
           $hash = (Get-FileHash dist/SVXPLAYER-windows-x64.zip -Algorithm SHA256).Hash.ToLower()
